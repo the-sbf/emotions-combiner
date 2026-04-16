@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Emotion Combiner</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #FAF7F2;
+    font-family: 'Nunito', 'Varela Round', 'Trebuchet MS', system-ui, sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px 32px;
+    color: #1A1A2E;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  /* ── Section chip ── */
+  .chip {
+    align-self: flex-start;
+    background: #FFE4E1;
+    color: #E07A5F;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 20px;
+    margin-bottom: 14px;
+  }
+
+  /* ── Heading ── */
+  .heading {
+    align-self: flex-start;
+    margin-bottom: 12px;
+  }
+  .heading h1 {
+    font-size: clamp(1.5rem, 6vw, 2rem);
+    font-weight: 900;
+    color: #1A1A2E;
+    line-height: 1.15;
+    margin-bottom: 2px;
+  }
+  .heading .sub {
+    font-size: clamp(1.3rem, 5.5vw, 1.75rem);
+    font-weight: 800;
+    font-style: italic;
+    color: #E07A5F;
+    line-height: 1.2;
+  }
+
+  /* ── Body text ── */
+  .body-text {
+    font-size: 0.88rem;
+    color: #4A4058;
+    line-height: 1.65;
+    margin-bottom: 20px;
+    align-self: flex-start;
+  }
+  .body-text strong { color: #1A1A2E; }
+
+  /* ── Slot row ── */
+  .slot-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-bottom: 16px;
+  }
+
+  .slot {
+    flex: 1;
+    background: #FFFFFF;
+    border-radius: 14px;
+    padding: 14px 10px;
+    min-height: 84px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+  .slot:active { transform: scale(0.97); }
+  .slot-1 { border: 2px dashed #E07A5F; }
+  .slot-2 { border: 2px dashed #9B5DE5; }
+
+  .slot-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transition: opacity 0.18s ease;
+    width: 100%;
+  }
+  .slot-content.fading { opacity: 0; }
+
+  .slot-q {
+    font-size: 1.9rem;
+    line-height: 1;
+  }
+  .slot-lbl {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #B0A0A8;
+    letter-spacing: 0.03em;
+  }
+  .slot.filled .slot-lbl {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #1A1A2E;
+  }
+
+  .slot-plus {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #C8BEB8;
+    flex-shrink: 0;
+  }
+
+  /* ── Choose label ── */
+  .choose-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #9A8878;
+    margin-bottom: 10px;
+    align-self: flex-start;
+  }
+
+  /* ── Emotion grid ── */
+  .emotion-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 16px;
+  }
+
+  .emotion-btn {
+    background: #FFFFFF;
+    border: 2px solid #E8E0D8;
+    border-radius: 12px;
+    padding: 12px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease,
+                box-shadow 0.18s ease, transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .emotion-btn:active { transform: scale(0.94); }
+
+  /* Center the lone last button */
+  .emotion-btn:last-child:nth-child(3n+1) {
+    grid-column: 2;
+  }
+
+  .emotion-btn .btn-emoji { font-size: 1.6rem; line-height: 1; }
+  .emotion-btn .btn-name {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #3A2A2A;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  .emotion-btn.selected {
+    background: var(--sel-bg);
+    border-color: var(--sel-border);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  }
+  .emotion-btn.selected .btn-name { color: #1A1A2E; }
+
+  /* ── Result card ── */
+  @keyframes resultIn {
+    from { opacity: 0; transform: scale(0.92); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .result-card {
+    width: 100%;
+    background: #FFF0E8;
+    border-radius: 18px;
+    padding: 22px 20px;
+    text-align: center;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    margin-bottom: 14px;
+    animation: resultIn 0.3s ease forwards;
+  }
+  .result-card.hidden { display: none; }
+
+  .result-combo-emojis {
+    font-size: 1.3rem;
+    color: #C8A898;
+    margin-bottom: 10px;
+    letter-spacing: 3px;
+  }
+  .result-word {
+    font-size: clamp(1.8rem, 7vw, 2.4rem);
+    font-weight: 900;
+    color: #1A1A2E;
+    letter-spacing: -0.01em;
+    margin-bottom: 10px;
+    line-height: 1.1;
+  }
+  .result-def {
+    font-size: 0.88rem;
+    color: #6A5A58;
+    line-height: 1.65;
+    font-weight: 500;
+    max-width: 320px;
+    margin: 0 auto;
+  }
+
+  /* ── Sound familiar card ── */
+  .sound-familiar {
+    width: 100%;
+    background: #FFF8DC;
+    border-radius: 16px;
+    padding: 16px 18px;
+    margin-bottom: 20px;
+  }
+  .sf-label {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #C08020;
+    margin-bottom: 8px;
+    letter-spacing: 0.01em;
+  }
+  .sf-text {
+    font-size: 0.85rem;
+    color: #4A3A20;
+    line-height: 1.65;
+    font-style: italic;
+    font-weight: 500;
+  }
+
+  /* ── Navigation ── */
+  .nav-row {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    margin-top: auto;
+  }
+  .btn-back {
+    flex: 1;
+    padding: 13px 16px;
+    background: #FFFFFF;
+    border: 2px solid #DDD4CC;
+    border-radius: 40px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    font-family: inherit;
+    color: #7A6A60;
+    cursor: pointer;
+    transition: background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-back:active { background: #F5F0EB; }
+
+  .btn-next {
+    flex: 1;
+    padding: 13px 16px;
+    background: #E07A5F;
+    border: none;
+    border-radius: 40px;
+    font-size: 0.9rem;
+    font-weight: 800;
+    font-family: inherit;
+    color: #FFFFFF;
+    cursor: pointer;
+    box-shadow: 0 3px 12px rgba(224,122,95,0.35);
+    transition: background 0.15s ease, transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-next:active {
+    background: #C8604A;
+    transform: scale(0.97);
+  }
+</style>
+</head>
+<body>
+
+<!-- Section chip -->
+<div class="chip">Emotions Combining</div>
+
+<!-- Heading -->
+<div class="heading">
+  <h1>Two feelings at once —</h1>
+  <div class="sub">what do you get?</div>
+</div>
+
+<!-- Body text -->
+<p class="body-text">
+  Remember that Inside Out 2 clip? Multiple emotions showed up at the same time. That's real — especially in high school. <strong>Both things can be true at once.</strong> Pick two emotions and see what they create together:
+</p>
+
+<!-- Slot row -->
+<div class="slot-row">
+  <div class="slot slot-1" id="slot1" onclick="clearSlot(1)">
+    <div class="slot-content" id="slot1Content">
+      <span class="slot-q">?</span>
+      <span class="slot-lbl">pick first</span>
+    </div>
+  </div>
+  <div class="slot-plus">+</div>
+  <div class="slot slot-2" id="slot2" onclick="clearSlot(2)">
+    <div class="slot-content" id="slot2Content">
+      <span class="slot-q">?</span>
+      <span class="slot-lbl">pick second</span>
+    </div>
+  </div>
+</div>
+
+<!-- Choose label -->
+<div class="choose-label">Choose two emotions</div>
+
+<!-- Emotion grid (7 buttons, 3-column grid) -->
+<div class="emotion-grid" id="emotionGrid"></div>
+
+<!-- Result card -->
+<div class="result-card hidden" id="resultCard">
+  <div class="result-combo-emojis" id="resultEmojis"></div>
+  <div class="result-word" id="resultWord"></div>
+  <p   class="result-def"  id="resultDef"></p>
+</div>
+
+<!-- Sound familiar card -->
+<div class="sound-familiar">
+  <div class="sf-label">🌟 Sound familiar?</div>
+  <p class="sf-text">"Your best friend from primary school ended up in a different class. You've made a new friend this week who seems really cool — but you also miss your old one. Can you pick the two emotions that feel true right now?"</p>
+</div>
+
+<!-- Navigation -->
+<div class="nav-row">
+  <button class="btn-back">← Back</button>
+  <button class="btn-next">Next →</button>
+</div>
+
+<script>
+  // ── Emotions ──
+  const EMOTIONS = [
+    { id: 'happy',    label: 'Happy',    emoji: '😊', selBg: '#FFF3CC', selBorder: '#F0C040' },
+    { id: 'sad',      label: 'Sad',      emoji: '😢', selBg: '#C8D8F0', selBorder: '#4A90D9' },
+    { id: 'angry',    label: 'Angry',    emoji: '😠', selBg: '#FFCCCC', selBorder: '#E05050' },
+    { id: 'fearful',  label: 'Fearful',  emoji: '😨', selBg: '#D8C8F0', selBorder: '#9B5DE5' },
+    { id: 'disgusted',label: 'Disgusted',emoji: '🤢', selBg: '#C8E8C8', selBorder: '#4A9A4A' },
+    { id: 'surprised',label: 'Surprised',emoji: '😲', selBg: '#FFE4C8', selBorder: '#E07A5F' },
+    { id: 'bad',      label: 'Bad',      emoji: '😞', selBg: '#D8DCE8', selBorder: '#6A7A9A' },
+  ];
+
+  // ── All 21 combinations (keys sorted alphabetically) ──
+  const COMBOS = {
+    'angry-bad':        { word: 'Frustrated',     def: 'When anger has nowhere to go and turns inward — stuck, blocked, grinding.' },
+    'angry-disgusted':  { word: 'Outrage',        def: 'The hot, urgent feeling when something feels deeply wrong and you can\'t stay quiet about it.' },
+    'angry-fearful':    { word: 'Defensive',      def: 'Feeling threatened and striking back before anything can hurt you — armoured anger.' },
+    'angry-happy':      { word: 'Fervor',         def: 'Passionate, fired-up energy — caring so much about something that it burns. Righteous, motivated, alive.' },
+    'angry-sad':        { word: 'Resentment',     def: 'Hurt that\'s turned into bitterness — you\'re sad about something but also angry that it happened.' },
+    'angry-surprised':  { word: 'Indignant',      def: 'The flash of "how dare they" — surprised by something you find deeply unfair.' },
+    'bad-disgusted':    { word: 'Loathing',       def: 'Deep, visceral rejection — not just disliking something but feeling it in your whole body. The opposite of okay.' },
+    'bad-fearful':      { word: 'Unease',         def: 'Something feels off but you can\'t name exactly what — unsettled, on edge, waiting for something to go wrong.' },
+    'bad-happy':        { word: 'Guilty Pleasure',def: 'Enjoying something you know isn\'t great for you — and feeling slightly bad about it while still enjoying it.' },
+    'bad-sad':          { word: 'Despair',        def: 'When sadness and feeling low stack on top of each other — heavy, flat, hard to see a way through.' },
+    'bad-surprised':    { word: 'Unsettled',      def: 'Something unexpected has shifted the ground under you — you\'re not scared exactly, but nothing feels stable right now.' },
+    'disgusted-fearful':{ word: 'Horror',         def: 'The freeze of encountering something that feels completely wrong and dangerous at once.' },
+    'disgusted-happy':  { word: 'Disdain',        def: 'Feeling above something — like you know better, or something doesn\'t meet your standard even when it\'s supposed to be fun.' },
+    'disgusted-sad':    { word: 'Contempt',       def: 'A cold mix of disappointment and disapproval — not just sad, but disillusioned with something or someone.' },
+    'disgusted-surprised':{ word: 'Disbelief',   def: 'You can\'t believe what you\'re seeing or hearing — it\'s wrong and shocking at the same time.' },
+    'fearful-happy':    { word: 'Excitement',     def: 'That electric mix of wanting something and being terrified of it at the same time. First days. Big moments. New beginnings.' },
+    'fearful-sad':      { word: 'Dread',          def: 'The slow, heavy anticipation of something bad — not panic, but a thick cloud hanging over you.' },
+    'fearful-surprised':{ word: 'Alarm',          def: 'Startled into high alert — something unexpected has your full attention and your body is responding fast.' },
+    'happy-sad':        { word: 'Nostalgic',      def: 'Happy about something that\'s gone, sad it\'s over. Like missing a chapter of your life that you also loved.' },
+    'happy-surprised':  { word: 'Ecstasy',        def: 'Pure, overwhelming delight — more happy than you expected to be. Almost too much to hold.' },
+    'sad-surprised':    { word: 'Dismay',         def: 'The shocked sadness of something going unexpectedly wrong. The rug pulled out from under you.' },
+  };
+
+  // ── State ──
+  let slot1 = null; // emotion id or null
+  let slot2 = null;
+
+  // ── Build grid ──
+  const grid = document.getElementById('emotionGrid');
+  EMOTIONS.forEach(e => {
+    const btn = document.createElement('button');
+    btn.className = 'emotion-btn';
+    btn.id = 'ebtn-' + e.id;
+    btn.style.setProperty('--sel-bg',     e.selBg);
+    btn.style.setProperty('--sel-border', e.selBorder);
+    btn.innerHTML = `<span class="btn-emoji">${e.emoji}</span><span class="btn-name">${e.label}</span>`;
+    btn.addEventListener('click', () => selectEmotion(e.id));
+    grid.appendChild(btn);
+  });
+
+  // ── Selection logic ──
+  function selectEmotion(id) {
+    if (id === slot1 || id === slot2) return; // already in a slot, ignore (use slot tap to clear)
+
+    if (slot1 === null) {
+      setSlot(1, id);
+    } else {
+      // Fill or replace slot 2
+      setSlot(2, id);
+    }
+    updateResult();
+    updateButtons();
+  }
+
+  function clearSlot(n) {
+    if (n === 1) {
+      if (slot1 === null) return;
+      slot1 = null;
+      slot2 = null; // clearing slot 1 also clears slot 2
+    } else {
+      if (slot2 === null) return;
+      slot2 = null;
+    }
+    renderSlot(1);
+    renderSlot(2);
+    updateResult();
+    updateButtons();
+  }
+
+  function setSlot(n, id) {
+    if (n === 1) slot1 = id;
+    else         slot2 = id;
+    renderSlot(n);
+  }
+
+  function renderSlot(n) {
+    const id      = n === 1 ? slot1 : slot2;
+    const content = document.getElementById('slot' + n + 'Content');
+    const slotEl  = document.getElementById('slot' + n);
+
+    content.classList.add('fading');
+    setTimeout(() => {
+      if (id) {
+        const e = EMOTIONS.find(x => x.id === id);
+        content.innerHTML = `<span class="slot-q">${e.emoji}</span><span class="slot-lbl">${e.label}</span>`;
+        slotEl.classList.add('filled');
+      } else {
+        const label = n === 1 ? 'pick first' : 'pick second';
+        content.innerHTML = `<span class="slot-q">?</span><span class="slot-lbl">${label}</span>`;
+        slotEl.classList.remove('filled');
+      }
+      content.classList.remove('fading');
+    }, 180);
+  }
+
+  function updateResult() {
+    const card = document.getElementById('resultCard');
+
+    if (!slot1 || !slot2) {
+      card.classList.add('hidden');
+      return;
+    }
+
+    const key   = [slot1, slot2].sort().join('-');
+    const combo = COMBOS[key];
+    if (!combo) return;
+
+    const e1 = EMOTIONS.find(e => e.id === slot1);
+    const e2 = EMOTIONS.find(e => e.id === slot2);
+
+    document.getElementById('resultEmojis').textContent = `${e1.emoji}  +  ${e2.emoji}`;
+    document.getElementById('resultWord').textContent   = combo.word;
+    document.getElementById('resultDef').textContent    = combo.def;
+
+    // Re-trigger animation by replacing card with a clone
+    const fresh = card.cloneNode(true);
+    fresh.classList.remove('hidden');
+    card.replaceWith(fresh);
+  }
+
+  function updateButtons() {
+    EMOTIONS.forEach(e => {
+      const btn = document.getElementById('ebtn-' + e.id);
+      if (e.id === slot1 || e.id === slot2) {
+        btn.classList.add('selected');
+      } else {
+        btn.classList.remove('selected');
+      }
+    });
+  }
+</script>
+</body>
+</html>
